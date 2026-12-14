@@ -87,6 +87,17 @@ describe("createOpenAIChatRuntime one-shot usage", () => {
   };
   const choices = [{ message: { content: "helper result" }, finish_reason: "stop" }];
 
+  it("counts thought tokens that the provider hid from completion_tokens", async () => {
+    const instance = await fixture({
+      choices,
+      usage: { prompt_tokens: 10, completion_tokens: 15, total_tokens: 217 },
+    });
+    const onUsage = vi.fn();
+    await instance.generateText!("summarize", { onUsage });
+    expect(onUsage.mock.calls[0]?.[0]).toMatchObject({ input: 10, output: 207 });
+    await instance.dispose();
+  });
+
   it("reports the actual helper model and known provider usage once, preserving the text result", async () => {
     const instance = await fixture({
       model: "grok-3-mini-actual", choices,
