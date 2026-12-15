@@ -8294,6 +8294,7 @@ async function beginTurn(
         images: dispatchContext.images, videos: dispatchContext.videos,
         approvalMode: approvalModeForTurn(bot, commsDepth > 0, threadId),
         approvalModeNow: () => liveApprovalMode(bot, threadId, commsDepth > 0),
+        actionPolicyNow: () => store.bot(bot.id)?.actionPolicy ?? null,
         toolScope, ...engineImages.turn(threadId, turnOrigin({ threadId, generation: dispatchClaimId }).kind === "user", bot.toolsOff),
         ...(guestConfined ? { guestConfined: true, confinedWhy: botApiThread(threadId) ? serverLine(threadLanguage(threadId), "server.botApi.confinedWhy") : confinedWhy(threadId) } : {}),
         model,

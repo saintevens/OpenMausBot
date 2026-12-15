@@ -5,6 +5,7 @@ import {
   approvalModeOptions,
   approvalModeOptionsFor,
   approvalModeSelectionRequiresLocalDesktop,
+  grokActionOptions,
   shownApprovalMode,
   simpleApprovalName,
 } from "@/lib/approval-mode-options";
@@ -51,6 +52,27 @@ const check = <Check size={16} className="shrink-0 text-accent" aria-hidden="tru
 /** The thread's approval level, the same choices the Advanced composer's shield offers: the level shown and its menu.
  * Simple mode names the levels as the bot panel does. */
 function approvalMenu(choice: ApprovalChoice, simple: boolean) {
+  if (choice.onSelectAction) {
+    const options = grokActionOptions();
+    const mode = choice.actionMode ?? "auto_review";
+    const shown = options.find((option) => option.mode === mode) ?? options[1];
+    return {
+      current: { ...shown, chip: shown.label },
+      note: choice.busy ? t("approvalMode.whileWorking") : undefined,
+      items: options.map((option): SidebarMenuItem => {
+        const Icon = option.Icon;
+        return {
+          key: `approval:${option.mode}`,
+          label: option.label,
+          note: option.description,
+          icon: <Icon size={16} />,
+          active: option.mode === mode,
+          trailing: option.mode === mode ? check : undefined,
+          onSelect: () => choice.onSelectAction?.(option.mode),
+        };
+      }),
+    };
+  }
   const trusted = choice.trustedModesAvailable ?? true;
   const mode = shownApprovalMode(choice.driverKind, approvalModeFor({ approvalMode: choice.approvalMode, autoApprove: choice.autoApprove }));
   const all = approvalModeOptions();

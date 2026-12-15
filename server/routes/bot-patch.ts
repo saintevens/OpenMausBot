@@ -7,6 +7,7 @@ import { isBotLiveVoice } from "../../shared/live-call.ts";
 import { normalizeOutboundPolicy } from "../../shared/outbound.ts";
 import { sameModelSelection } from "../../shared/thread-model.ts";
 import { normalizePhoneApps } from "../../shared/phone-apps.ts";
+import { parseActionPolicy } from "../../shared/action-policy.ts";
 import { parseToolScope, toolScopeWidens } from "../../shared/tool-scope.ts";
 import type { MemoryModelSelection } from "../../shared/memory-model.ts";
 import { parseToolsOff, TOOL_GROUPS } from "../../shared/tool-groups.ts";
@@ -426,6 +427,11 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         const parsed = parseToolScope(body.toolScope === null ? undefined : body.toolScope);
         if (!parsed.ok) return json(res, 400, { error: parsed.error });
         patch.toolScope = parsed.scope;
+      }
+      if (Object.hasOwn(body, "actionPolicy")) {
+        const parsed = parseActionPolicy(body.actionPolicy);
+        if (!parsed.ok) return json(res, 400, { error: parsed.error });
+        patch.actionPolicy = parsed.policy;
       }
       if (body.mcpServers !== undefined) {
         if (auth.kind === "session" && !sessions.isLive(auth.session.id)) {

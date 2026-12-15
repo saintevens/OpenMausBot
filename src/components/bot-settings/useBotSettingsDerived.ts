@@ -32,6 +32,7 @@ export type BotPatch = Partial<
     | "alwaysAllow"
     | "autoApprove"
     | "approvalMode"
+    | "actionPolicy"
     | "outbound"
     | "fallback"
     | "speakReplies"

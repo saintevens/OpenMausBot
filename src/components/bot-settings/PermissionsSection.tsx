@@ -8,6 +8,7 @@ import { t } from "@/lib/i18n";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { threadApprovalModes, type Bot } from "@/state/store";
 import type { ApprovalMode } from "../../../shared/approval-mode";
+import type { ActionMode, ToolAction } from "../../../shared/action-policy";
 import { effectiveOutboundPolicy, type OutboundPolicy } from "../../../shared/outbound";
 import { ApprovalModeSelector } from "../ApprovalModeSelector";
 import { CommandAllowlistDialog } from "../CommandAllowlistDialog";
@@ -39,6 +40,16 @@ export function PermissionsSection({
   const [localAutoWarning, setLocalAutoWarning] = useState<string | null>(null);
   const [commandAllowlistTarget, setCommandAllowlistTarget] = useState<{ botId: string; botName: string } | null>(null);
   const shows = (part: PermissionsPart) => !parts || parts.includes(part);
+  const grok = engine?.driverKind === "openai-compat";
+  const setAction = (mode: ActionMode) => patch({
+    actionPolicy: { mode, ...(bot.actionPolicy?.tools ? { tools: bot.actionPolicy.tools } : {}) },
+  });
+  const setToolAction = (name: string, choice: ToolAction) => {
+    const tools = { ...(bot.actionPolicy?.tools ?? {}) };
+    if (choice === "auto_review") delete tools[name];
+    else tools[name] = choice;
+    patch({ actionPolicy: { mode: bot.actionPolicy?.mode ?? "auto_review", ...(Object.keys(tools).length ? { tools } : {}) } });
+  };
   const applyEverywhere = (mode: "ask" | "full") =>
     dispatch({ type: "updateBot", botId: bot.id, patch: { approvalMode: mode, applyToAllThreads: true } });
   const setApprovalMode = (mode: ApprovalMode) => {
@@ -113,7 +124,9 @@ export function PermissionsSection({
       {shows("approval") && <div className="rounded-xl bg-card p-4">
         <div className="text-[15px] font-medium text-ink">{t("permissions.approval.title")}</div>
         <div className="mt-0.5 text-[13px] text-ink-secondary">
-          {draft ? t("permissions.approval.draftHanded") : t("permissions.approval.helpHanded")}
+          {grok
+            ? "Read-only, Auto-review, or Run everything. Every chat of this bot follows it."
+            : draft ? t("permissions.approval.draftHanded") : t("permissions.approval.helpHanded")}
         </div>
         <ProposalStatus bot={bot} kind="owner" />
         <div className="mt-3">
@@ -123,19 +136,21 @@ export function PermissionsSection({
             providerName={engine?.displayName ?? bot.name}
             driverKind={engine?.driverKind ?? ""}
             onSelect={setApprovalMode}
+            {...(grok ? { actionMode: bot.actionPolicy?.mode ?? "auto_review", onSelectAction: setAction } : {})}
             menuDirection="down"
             wide
             busy={Boolean(bot.busy)}
             trustedModesAvailable={trustedModesAvailable}
-            onManageCommandAllowlist={!draft && ownerOrAdmin === true ? () => setCommandAllowlistTarget({ botId: bot.id, botName: bot.name }) : undefined}
+            onManageCommandAllowlist={!draft && !grok && ownerOrAdmin === true ? () => setCommandAllowlistTarget({ botId: bot.id, botName: bot.name }) : undefined}
           />
+          {grok && <ToolChoices tools={bot.actionPolicy?.tools} onChange={setToolAction} />}
         </div>
-        {!draft && approvalMode === "full" && <button
+        {!draft && !grok && approvalMode === "full" && <button
           type="button"
           className="mt-3 text-[13px] text-accent hover:underline disabled:opacity-40"
           onClick={() => applyEverywhere("full")}
         >{t("permissions.approval.applyFull")}</button>}
-        {!draft && ownerOrAdmin === true && <button
+        {!draft && !grok && ownerOrAdmin === true && <button
           type="button"
           className="mt-3 block text-[13px] text-accent hover:underline"
           onClick={() => setCommandAllowlistTarget({ botId: bot.id, botName: bot.name })}
@@ -158,6 +173,36 @@ export function PermissionsSection({
           dispatch({ type: "updateBot", botId: target, patch: { approvalMode: "auto", acknowledgeLocalAuto: true } });
         }}
       />
+    </div>
+  );
+}
+
+const GROK_TOOLS = ["read_file", "write_file", "edit", "bash", "computer", "send_email"] as const;
+const TOOL_CHOICES = ["auto_review", "needs_approval", "blocked", "always_allow"] as const;
+const TOOL_CHOICE_LABEL: Record<ToolAction, string> = {
+  auto_review: "Auto-review",
+  needs_approval: "Needs approval",
+  blocked: "Blocked",
+  always_allow: "Always allow",
+};
+
+export function ToolChoices({ tools, onChange }: { tools?: Record<string, ToolAction>; onChange: (name: string, choice: ToolAction) => void }) {
+  return (
+    <div className="mt-4 flex flex-col gap-2">
+      <div className="text-[13px] text-ink-secondary">Choose Auto-review, Needs approval, Blocked, or Always allow for each tool.</div>
+      {GROK_TOOLS.map((name) => (
+        <label key={name} className="flex items-center justify-between gap-3 text-[13px] text-ink">
+          <span className="font-mono">{name}</span>
+          <select
+            aria-label={name}
+            value={tools?.[name] ?? "auto_review"}
+            onChange={(event) => onChange(name, event.target.value as ToolAction)}
+            className="rounded-md border border-hairline/40 bg-inset px-2 py-1"
+          >
+            {TOOL_CHOICES.map((choice) => <option key={choice} value={choice}>{TOOL_CHOICE_LABEL[choice]}</option>)}
+          </select>
+        </label>
+      ))}
     </div>
   );
 }

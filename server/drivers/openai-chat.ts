@@ -1,3 +1,4 @@
+import { decideAction } from "../../shared/action-policy.ts";
 import { billedOutputTokens } from "./billed-output.ts";
 import { RuntimeNoticeError, runtimeErrorText } from "./runtime-notice-error.ts";
 import { createChatReplay, keepRecent, type DeliveredUserMessage } from "./openai-chat-replay.ts";
@@ -798,9 +799,15 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
             if (repeats?.stopped) { stopReason = "incomplete_action"; throw new ChatProtocolError(repeats.stopped); }
           };
           const activeTools = tools;
+          const policyDecision = (name: string, args: Record<string, unknown>) => {
+            const policy = turn.actionPolicyNow?.();
+            if (!policy) return null;
+            return decideAction(policy, { name, readOnly: activeTools.isReadOnly(name, args) }, args);
+          };
           await dispatchToolBatch(completion.toolCalls, {
             tools: activeTools, signal: abort.signal, safeText, preview,
             isFullAccess: () => (turn.approvalModeNow?.() ?? turn.approvalMode) === "full",
+            actionGate: (name, args) => policyDecision(name, args)?.effect ?? null,
             isFloored: (shown, summary) => Boolean(approval.floored({ full: (turn.approvalModeNow?.() ?? turn.approvalMode) === "full", threadId: turn.threadId, botId: turn.botId, shown, summary })),
             isRepeatRefused: (name, rawArgs) => Boolean(repeats?.refuses(name, rawArgs)),
             onStart: (item) => emit({ ...base(turn.threadId, turnId), type: "item.started", itemType: "tool", itemId: item.call.id, title: item.title, ...(item.inputPreview ? { input: item.inputPreview } : {}) }),
@@ -837,9 +844,11 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
                 const shownPreview = shown.input === args ? inputPreview : preview(shown.input);
                 const full = (turn.approvalModeNow?.() ?? turn.approvalMode) === "full";
                 const floored = approval.floored({ full, threadId: turn.threadId, botId: turn.botId, shown, summary: shownPreview });
-                const asked = !floored && !full && shown.ask
+                const decision = policyDecision(call.function.name, args);
+                const asks = !floored && (decision ? decision.effect === "ask" : !full && shown.ask);
+                const asked = asks
                   ? await approval.askWithSource(shown.permissionTool ?? shown.title, shownPreview ?? "This tool has no arguments.", shown.grant) : undefined;
-                const allowed = !floored && (full || !shown.ask || asked?.allowed === true);
+                const allowed = !floored && decision?.effect !== "block" && (decision?.effect === "allow" || decision === null && (full || !shown.ask) || asked?.allowed === true);
                 abort.signal.throwIfAborted();
                 emit({ ...base(turn.threadId, turnId), type: "item.started", itemType: "tool", itemId: call.id, title: shown.title, ...(shownPreview ? { input: shownPreview } : {}) });
                 started = true;
@@ -847,7 +856,9 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
                   result = normalizeImages(await activeTools.execute(call.function.name, args, abort.signal));
                 } else {
                   denials.push(shown.title); gateRefused = Boolean(floored) || asked?.source === "user";
-                  result = { ok: false, text: refusal(floored, (message) => emit({ ...base(turn.threadId, turnId), type: "runtime.notice", message })) };
+                  result = { ok: false, text: decision?.effect === "block" && decision.reason
+                    ? decision.reason
+                    : refusal(floored, (message) => emit({ ...base(turn.threadId, turnId), type: "runtime.notice", message })) };
                 }
               }
             } catch (error) {

@@ -4,6 +4,7 @@ import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import type { Bot } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { approvalModeFor, type ApprovalMode } from "../../shared/approval-mode";
+import type { ActionMode } from "../../shared/action-policy";
 import type { ApprovalModeSelector } from "./ApprovalModeSelector";
 import { CommandAllowlistDialog } from "./lazy-screens";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
@@ -22,6 +23,11 @@ export function useThreadApproval(bot: Bot | undefined): { choice: ApprovalChoic
   const [allowlist, setAllowlist] = useState<{ botId: string; botName: string; threadId: string } | null>(null);
   const engine = bot ? instances.find((instance) => instance.instanceId === bot.modelSelection.instanceId) : undefined;
   const trusted = Boolean(!remoteClient && window.ogb?.approvals && capabilities.host.packaged);
+  const grok = engine?.driverKind === "openai-compat";
+  const onSelectAction = (mode: ActionMode) => {
+    if (!bot) return;
+    dispatch({ type: "updateBot", botId: bot.id, patch: { actionPolicy: { mode, ...(bot.actionPolicy?.tools ? { tools: bot.actionPolicy.tools } : {}) } } });
+  };
   const onSelect = (mode: ApprovalMode) => {
     if (!bot || mode === approvalModeFor(bot)) return;
     if (mode === "custom" && !trusted) return;
@@ -37,6 +43,7 @@ export function useThreadApproval(bot: Bot | undefined): { choice: ApprovalChoic
     providerName: engine.displayName,
     driverKind: engine.driverKind,
     onSelect,
+    ...(grok ? { actionMode: bot.actionPolicy?.mode ?? "auto_review", onSelectAction } : {}),
     busy: Boolean(bot.busy),
     trustedModesAvailable: trusted,
     onManageCommandAllowlist: ownerOrAdmin === true ? () => setAllowlist({ botId: bot.id, botName: bot.name, threadId: bot.threadId }) : undefined,

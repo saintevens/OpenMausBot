@@ -137,6 +137,8 @@ export interface SendTurnInput {
   /** The conversation's level right now, which the person may change while the turn runs. A driver that gates its own
    * tool calls reads it before each one; a native engine keeps `approvalMode` until its next turn. */
   approvalModeNow?: () => ApprovalMode;
+  /** The bot's Grok-style policy right now. When set, it replaces the approval level for this driver's tool gate, and every chat of the bot follows it. */
+  actionPolicyNow?: () => import("../shared/action-policy.ts").ActionPolicy | null | undefined;
   /** Fresh owner selection, independent of execution approval and resume state. */
   toolScope?: ToolScope;
   /** The engine's own picture tools are off for this turn: no person's message started it, or the bot has Images off.

@@ -24,6 +24,7 @@ export type BotUpdatePatch = Partial<
     | "avatarFocusY"
     | "autoApprove"
     | "approvalMode"
+    | "actionPolicy"
     | "outbound"
     | "fallback"
     | "speakReplies"
@@ -258,6 +259,7 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
       }
       // Execution-boundary edits skip the debounce: work must never start under stale permissions or revoked tools.
       const immediate = Object.prototype.hasOwnProperty.call(patch, "approvalMode") ||
+        Object.prototype.hasOwnProperty.call(patch, "actionPolicy") ||
         Object.prototype.hasOwnProperty.call(patch, "modelSelection") ||
         Object.prototype.hasOwnProperty.call(patch, "connectorTools");
       if (immediate) {

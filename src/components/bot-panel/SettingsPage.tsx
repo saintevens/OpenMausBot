@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { AppWindow, Archive, AudioLines, Bell, CircleCheck, ExternalLink, FileText, LockKeyhole, Monitor, Plug, ShieldCheck, Slack, Sparkles, Trash2 } from "lucide-react";
 
 import { cn } from "@/lib/cn";
-import { simpleApprovalName } from "@/lib/approval-mode-options";
+import { grokActionOptions, simpleApprovalName } from "@/lib/approval-mode-options";
 import { t } from "@/lib/i18n";
 import { modelLabel } from "@/lib/model-label";
 import { mcpServersForBot, useMcpServers } from "@/lib/mcp-servers";
@@ -14,6 +14,7 @@ import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { isPlaceId, openPlacedBotThere, placedWords } from "@/lib/place-chat";
 import { currentTaskBot, type Bot } from "@/state/store";
 import type { ApprovalMode } from "../../../shared/approval-mode";
+import type { ActionMode, ToolAction } from "../../../shared/action-policy";
 import { BOT_PROFILE_LIMITS } from "../../../shared/bot-profile";
 import { REPLY_STYLES, type ReplyStyle } from "../../../shared/reply-style";
 import { botConfirmProps } from "../ArchivedBotsPanel";
@@ -26,6 +27,7 @@ import { offersReasoning } from "../model-picker-reasoning";
 import { SoulField } from "../SoulField";
 import { BotApiCard } from "../bot-settings/BotApiCard";
 import { CheckWorkSetting } from "../bot-settings/CheckWorkSetting";
+import { ToolChoices } from "../bot-settings/PermissionsSection";
 import { PackageProvenance } from "../bot-settings/PackageProvenance";
 import { REPLY_STYLE_LABELS } from "../bot-settings/ReplyStyleField";
 import { useChoosesVisibility, VisibilitySection } from "../bot-settings/VisibilitySection";
@@ -98,7 +100,20 @@ export function SettingsPage({ bot, derived, renderPage, popup = null, onPopup }
     if (mode === approvalMode || (mode !== "ask" && mode !== "full")) return;
     dispatch({ type: "updateBot", botId: bot.id, patch: { approvalMode: mode, applyToAllThreads: true } });
   };
-  const accessValue = [...new Set([actsLabel(displayedMode), ...(approval.choice ? [simpleApprovalLabel(approval.choice)] : [])])].join(" · ");
+  const grok = engine?.driverKind === "openai-compat";
+  const actionMode: ActionMode = bot.actionPolicy?.mode ?? "auto_review";
+  const setAction = (mode: ActionMode) => patch({
+    actionPolicy: { mode, ...(bot.actionPolicy?.tools ? { tools: bot.actionPolicy.tools } : {}) },
+  });
+  const setToolAction = (tool: string, choice: ToolAction) => {
+    const tools = { ...(bot.actionPolicy?.tools ?? {}) };
+    if (choice === "auto_review") delete tools[tool];
+    else tools[tool] = choice;
+    patch({ actionPolicy: { mode: actionMode, ...(Object.keys(tools).length ? { tools } : {}) } });
+  };
+  const accessValue = grok
+    ? (grokActionOptions().find((option) => option.mode === actionMode)?.label ?? "Auto-review")
+    : [...new Set([actsLabel(displayedMode), ...(approval.choice ? [simpleApprovalLabel(approval.choice)] : [])])].join(" · ");
 
   const turnsCanRun = !ready || capabilities.dictation.available;
   const callMode = effectiveCallMode(storedCallMode, { turnsCanRun, canLive: true });
@@ -225,7 +240,11 @@ export function SettingsPage({ bot, derived, renderPage, popup = null, onPopup }
           body: <>
             <PopupSection data-popup-section="approval" title={t("botSettings.simple.beforeActs", { name })}>
               {bot.busy && <p className="px-1 text-[13px] text-ink-secondary">{t("approvalMode.whileWorking")}</p>}
-              <Segmented attr="data-approval-choice" label={t("botSettings.simple.beforeActs", { name })} value={displayedMode} onChange={chooseActs} options={actsOptions} />
+              {grok ? (
+                <Segmented attr="data-approval-choice" label={t("botSettings.simple.beforeActs", { name })} value={actionMode} onChange={setAction} options={grokActionOptions().map((option) => ({ value: option.mode, label: option.label, tooltip: option.description }))} />
+              ) : (
+                <Segmented attr="data-approval-choice" label={t("botSettings.simple.beforeActs", { name })} value={displayedMode} onChange={chooseActs} options={actsOptions} />
+              )}
               {alwaysAllow.length > 0 && (
                 <div data-panel-row="always-allow" className="flex min-w-0 flex-col gap-1 px-1">
                   <span className="text-[13px] text-ink-secondary">{t("botAccess.always.title")}</span>
@@ -241,8 +260,9 @@ export function SettingsPage({ bot, derived, renderPage, popup = null, onPopup }
                   ))}
                 </div>
               )}
+              {grok && <ToolChoices tools={bot.actionPolicy?.tools} onChange={setToolAction} />}
             </PopupSection>
-            {approval.choice && (
+            {!grok && approval.choice && (
               <PopupSection data-popup-section="thread-approval" title={t("botPanel.thisConversation")}>
                 <div data-panel-row="thread-approval" className="flex"><ApprovalChip choice={approval.choice} /></div>
               </PopupSection>

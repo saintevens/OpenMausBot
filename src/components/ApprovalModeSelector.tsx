@@ -8,10 +8,12 @@ import { useMenuPress } from "./menu-press";
 import { MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
 import { APPROVAL_LEVELS_URL, openExternalLink } from "@/lib/app-links";
 import { t } from "@/lib/i18n";
+import type { ActionMode } from "../../shared/action-policy.ts";
 import {
   approvalModeOptions,
   approvalModeOptionsFor,
   approvalModeSelectionRequiresLocalDesktop,
+  grokActionOptions,
   shownApprovalMode,
 } from "@/lib/approval-mode-options";
 
@@ -28,6 +30,8 @@ export function ApprovalModeSelector({
   providerName,
   driverKind,
   onSelect,
+  actionMode,
+  onSelectAction,
   align = "left",
   menuDirection = "up",
   wide = false,
@@ -41,6 +45,9 @@ export function ApprovalModeSelector({
   providerName: string;
   driverKind: string;
   onSelect: (mode: ApprovalMode) => void;
+  /** Set together: this bot uses Grok Bot's modes, and every chat follows the bot. */
+  actionMode?: ActionMode;
+  onSelectAction?: (mode: ActionMode) => void;
   align?: "left" | "right";
   menuDirection?: "up" | "down";
   wide?: boolean;
@@ -82,7 +89,10 @@ export function ApprovalModeSelector({
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [open]);
 
-  const CurrentIcon = current.Icon;
+  const grokOptions = onSelectAction ? grokActionOptions() : null;
+  const grokCurrent = grokOptions?.find((option) => option.mode === (actionMode ?? "auto_review")) ?? grokOptions?.[1];
+  const CurrentIcon = grokCurrent?.Icon ?? current.Icon;
+  const triggerLabel = grokCurrent?.label ?? current.label;
   const modesDisabled = requiresLocalDesktop;
   const allowlistAction = onManageCommandAllowlist && (
     <button
@@ -106,8 +116,8 @@ export function ApprovalModeSelector({
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={t("approvalMode.triggerAria", { mode: current.label, provider: providerName })}
-        title={wide ? undefined : current.chip}
+        aria-label={t("approvalMode.triggerAria", { mode: triggerLabel, provider: providerName })}
+        title={wide ? undefined : (grokCurrent?.description ?? current.chip)}
         {...press.triggerProps}
         className={cn(
           wide
@@ -118,7 +128,7 @@ export function ApprovalModeSelector({
         {wide ? (
           <span className="flex min-w-0 items-center gap-2">
             <CurrentIcon size={14} className="shrink-0 opacity-70" />
-            <span className="truncate">{current.label}</span>
+            <span className="truncate">{triggerLabel}</span>
           </span>
         ) : (
           <CurrentIcon size={16} className="shrink-0 opacity-80" />
@@ -154,7 +164,32 @@ export function ApprovalModeSelector({
           </div>
           <div role="separator" className={MENU_ITEM_SEPARATOR} />
           <div className="flex flex-col gap-1">
-            {visibleOptions.map((option) => {
+            {grokOptions ? grokOptions.map((option) => {
+              const selected = option.mode === (actionMode ?? "auto_review");
+              const Icon = option.Icon;
+              return (
+                <button
+                  key={option.mode}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={selected}
+                  onClick={() => {
+                    onSelectAction?.(option.mode);
+                    setOpen(false);
+                  }}
+                  className="flex items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-menu-hover"
+                >
+                  <Icon size={16} className="mt-px shrink-0 text-ink-secondary" />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="flex items-center justify-between gap-3 text-[14px] text-ink">
+                      {option.label}
+                      {selected && <Check size={14} className="shrink-0" />}
+                    </span>
+                    <span className="text-[13px] leading-snug text-ink-secondary">{option.description}</span>
+                  </span>
+                </button>
+              );
+            }) : visibleOptions.map((option) => {
               const selected = option.mode === mode;
               const Icon = option.Icon;
               return (
@@ -190,8 +225,8 @@ export function ApprovalModeSelector({
                 </Fragment>
               );
             })}
-            {!visibleOptions.some((option) => option.mode === "full") && allowlistAction}
-            {!trustedModesAvailable && (trustedModesNotice || driverKind === "codex" || requiresLocalDesktop) && (
+            {!grokOptions && !visibleOptions.some((option) => option.mode === "full") && allowlistAction}
+            {!grokOptions && !trustedModesAvailable && (trustedModesNotice || driverKind === "codex" || requiresLocalDesktop) && (
               <div className="px-2 py-1.5 text-[12px] leading-snug text-ink-tertiary">
                 {trustedModesNotice ?? t("approvalMode.customLocalOnlyDot")}
               </div>

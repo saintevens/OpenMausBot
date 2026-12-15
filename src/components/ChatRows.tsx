@@ -25,6 +25,8 @@ export interface ChatRows {
   speakerViewer?: string | null;
   focus: AppState["focusMessage"];
   showToolCalls: boolean;
+  /** Show this bot's terminal commands and their output, even while other tool calls stay hidden. */
+  showTerminal?: boolean;
   locale: string;
   bubbleStyle?: ReturnType<typeof userBubbleStyle>;
   dispatch: Dispatch<Action>;

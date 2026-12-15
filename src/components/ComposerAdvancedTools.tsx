@@ -26,7 +26,7 @@ export function ComposerAdvancedTools({ profile, bot, task, locked, remoteClient
   onPin: (surface: Place | null) => void;
 }) {
   const place = bot && !remoteClient ? { bot, task, disabled: Boolean(bot.busy), onPin } : undefined;
-  const ownLevel = approval && profile && bot && approvalModeFor(bot) !== approvalModeFor(profile);
+  const ownLevel = approval && profile && bot && (Boolean(approval.onSelectAction) || approvalModeFor(bot) !== approvalModeFor(profile));
   return (
     <div data-composer-tools className="flex min-w-0 flex-wrap items-center gap-1">
       {!locked && (
@@ -35,7 +35,7 @@ export function ComposerAdvancedTools({ profile, bot, task, locked, remoteClient
       )}
       {bot && (isPlaceId(bot.id) ? <PlacedModelPill bot={bot} quiet /> : <ModelPicker key={bot.threadId} bot={bot} threadId={bot.threadId} quiet />)}
       {!locked && goal?.on && <GoalToggle {...goal} />}
-      {!locked && ownLevel && <ApprovalChip choice={approval} quiet />}
+      {!locked && ownLevel && approval && <ApprovalChip choice={approval} quiet />}
       {!locked && place && personPin(task) && <PlaceChip bot={place.bot} task={task} live={place.disabled} disabled={place.disabled} onPin={onPin} />}
     </div>
   );

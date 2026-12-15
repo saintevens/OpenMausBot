@@ -160,6 +160,8 @@ export interface WireTask extends InboxTask, HandoffStatusField, TaskCreation {
   /** true: the thread runs on its bot's model and moves with it; false: a
    * person picked this thread's model. Derived at projection, never stored. */
   followsBotModel?: boolean;
+  /** Stable id for this conversation, for a later handoff to Cursor or Grok Bot. Set once, equal to threadId. */
+  conversationId?: string;
   approvalMode?: ApprovalMode;
   autoApprove?: boolean;
   alwaysAllow?: string[];
@@ -320,6 +322,11 @@ export interface WireBot extends DefaultBotFields, BotAccessFields {
   autoApprove?: boolean;
   /** Canonical approval level. Missing resolves through autoApprove. */
   approvalMode?: ApprovalMode;
+  /** Grok Bot's model: the bot's mode, and any tool that does not follow it. Chats follow this. Absent keeps the older levels. */
+  actionPolicy?: {
+    mode: "read_only" | "auto_review" | "run_everything";
+    tools?: Record<string, "auto_review" | "needs_approval" | "blocked" | "always_allow">;
+  };
   /** Tools this bot may always use without asking. */
   alwaysAllow?: string[];
   /** Speak this bot's replies aloud as they settle, without being asked. */

@@ -1,4 +1,5 @@
-import { FilePen, Hand, Settings, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Eye, FilePen, Hand, Settings, ShieldAlert, ShieldCheck } from "lucide-react";
+import type { ActionMode } from "../../shared/action-policy.ts";
 
 import { hasNativeAutoReview, supportsApprovalMode, type ApprovalMode } from "../../shared/approval-mode";
 import { t } from "@/lib/i18n";
@@ -35,6 +36,15 @@ export interface ApprovalModeOption {
   chip: string;
   description: string;
   Icon: typeof Hand;
+}
+
+/** Grok Bot's three modes. Chats follow the bot, so picking one changes the bot. */
+export function grokActionOptions(): Array<{ mode: ActionMode; label: string; description: string; Icon: typeof Hand }> {
+  return [
+    { mode: "read_only", label: "Read-only", description: "Runs reads and blocks anything that would make a change.", Icon: Eye },
+    { mode: "auto_review", label: "Auto-review", description: "Checks each action and asks you first when it needs you.", Icon: ShieldCheck },
+    { mode: "run_everything", label: "Run everything", description: "Runs actions without asking. A tool set to Needs approval still asks.", Icon: ShieldAlert },
+  ];
 }
 
 export function approvalModeOptions(): ApprovalModeOption[] {

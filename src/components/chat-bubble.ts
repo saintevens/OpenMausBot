@@ -1,6 +1,7 @@
 import { cn } from "@/lib/cn";
 import { failedTurnCause } from "@/lib/failed-turn";
 import { isStatusActivity } from "@/lib/activity-runs";
+import { isTerminalStep } from "@/lib/terminal-step";
 import { isPlanStep } from "@/lib/task-plan";
 import { automationNote } from "@/lib/automation-note";
 import { peerLine, peerRequest } from "@/lib/peer-message";
@@ -63,10 +64,11 @@ export function isBotTextRow(message: Message, botId: string): boolean {
 
 /** A transcript row that draws nothing: a reaction, MausBot's follow-up (drawn under its intro), or a tool step or work
  * summary while tool calls are hidden. A plan step stays: it is the plan card. */
-export function quietRow(message: Message, showToolCalls: boolean): boolean {
+export function quietRow(message: Message, showToolCalls: boolean, showTerminal = false): boolean {
   if (message.reaction || message.helperFollowup) return true;
   if (message.kind === "digest") return !showToolCalls;
   if (message.kind !== "activity" || showToolCalls) return false;
+  if (showTerminal && isTerminalStep(message)) return false;
   if (isPlanStep(message) || message.dataResult || message.comm || message.threadRef || message.relay || message.handoffRefused || message.checkBack || isStatusActivity(message)) return false;
   return !(message.tool && failedTurnCause(message.tool.name) !== null);
 }
@@ -122,18 +124,21 @@ export function needsStamp(prev: Message | undefined, first: Message, simple: bo
 }
 
 /** How Simple mode lays out a transcript's rows: which bubbles join, and which cards tuck under their bot's bubble. */
-export function simpleRowLayout(items: readonly TranscriptItem[], { botId, showToolCalls, unreadIds }: {
-  botId: string; showToolCalls: boolean; unreadIds: ReadonlySet<string> | null;
+export function simpleRowLayout(items: readonly TranscriptItem[], { botId, showToolCalls, showTerminal = false, unreadIds }: {
+  botId: string; showToolCalls: boolean; showTerminal?: boolean; unreadIds: ReadonlySet<string> | null;
 }): { joins: BubbleJoin[]; tucks: boolean[] } {
   const rowsOf = (item: TranscriptItem) => item.kind === "message" ? [item.message] : item.messages;
   const dividerAt = unreadIds ? items.findIndex((item) => rowsOf(item).some((row) => unreadIds.has(row.id))) : -1;
   const slots = items.map((item, i): TranscriptSlot => {
     const previous = items[i - 1];
     const stamped = needsStamp(previous && rowsOf(previous).at(-1), rowsOf(item)[0]!, true) && i > 0 || i === dividerAt;
-    if (item.kind === "turn" || item.kind === "run") return { group: null, hidden: !showToolCalls, breakBefore: stamped || i === 0, breakAfter: false, stamped };
+    if (item.kind === "turn" || item.kind === "run") {
+      const visible = showToolCalls || (showTerminal && item.messages.some(isTerminalStep));
+      return { group: null, hidden: !visible, breakBefore: stamped || i === 0, breakAfter: false, stamped };
+    }
     const m = item.kind === "files" ? item.messages[0]! : item.message;
     const group = isCancelledTranscriptRow(m) ? null : bubbleGroup(m, botId);
-    const hidden = !group && (quietRow(m, showToolCalls) || (m.role === "bot" && m.kind === "text" && !m.publishedPage && !m.template && !peerRequest(m, botId) && isPureLeakedSystemHarnessMessage(m.text) && !m.attachments?.length));
+    const hidden = !group && (quietRow(m, showToolCalls, showTerminal) || (m.role === "bot" && m.kind === "text" && !m.publishedPage && !m.template && !peerRequest(m, botId) && isPureLeakedSystemHarnessMessage(m.text) && !m.attachments?.length));
     const sender = m.role === "bot" && !peerLine(m) && !peerRequest(m, botId) ? botId : null;
     return { group, hidden, breakBefore: stamped || i === 0 || Boolean(m.automation), breakAfter: Boolean(m.setupOffer), stamped, sender };
   });

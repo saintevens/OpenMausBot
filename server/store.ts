@@ -23,6 +23,7 @@ import { rotationColor } from "./bot-look.ts";
 import { redactBotAuthored } from "./message-redaction.ts";
 import { AVATAR_FOCUS_CENTER, AVATAR_ZOOM_MIN, botAvatarProfile, clampAvatarFocus, clampAvatarZoom } from "../shared/bot-avatar.ts";
 import { approvalModeFor, botLevelOnItsEngine, isApprovalMode, modelSwitchNeedsAsk, threadApproval, type ApprovalMode } from "../shared/approval-mode.ts";
+import { isConversationId } from "../shared/action-policy.ts";
 import { lastChangeRequestUrl } from "../shared/thread-link.ts";
 import { REMOVED_COMPUTER_DRIVER, type ComputerEngineMove } from "./computer-engine-removal.ts";
 import type { TeamSetupRequest, TeamSetupResult } from "../shared/team-setup.ts";
@@ -507,6 +508,10 @@ export class Store {
         }
         if (task.approvalMode !== undefined && !isApprovalMode(task.approvalMode)) {
           delete task.approvalMode;
+          botsMigrated = true;
+        }
+        if (!isConversationId(task.conversationId)) {
+          task.conversationId = isConversationId(task.threadId) ? task.threadId : newId();
           botsMigrated = true;
         }
         if (task.busy !== undefined || task.activity !== undefined || task.turnStartedAt !== undefined) botsMigrated = true;

@@ -811,7 +811,7 @@ export function Composer({
               <ComposerPlusMenu onAttach={() => fileInput.current?.click()} goal={goal} showAndTellBotId={showAndTellBotId} />
               {/* Simple mode shows a mode's chip only while it is on, so a choice made in the + menu or the bot panel stays in view. */}
               {goal?.on && <GoalToggle {...goal} />}
-              {approvalChoice && profile && bot && approvalModeFor(bot) !== approvalModeFor(profile) && <ApprovalChip choice={approvalChoice} />}
+              {(approvalChoice?.onSelectAction || (approvalChoice && profile && bot && approvalModeFor(bot) !== approvalModeFor(profile))) && approvalChoice && <ApprovalChip choice={approvalChoice} />}
               {modeBot && <PlaceMark bot={modeBot} task={composerTask} />}
             </div>
           )}

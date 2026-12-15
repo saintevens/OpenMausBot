@@ -15,7 +15,8 @@ export function threadTitleFrom(title?: string): string {
 /** A new thread's first keys, in the order bots.json and groups.json have always stored them. */
 export function newTaskIdentity(title: string, creationKey?: string) {
   const createdAt = Date.now();
-  return { threadId: newId(), title, createdAt, updatedAt: createdAt, ...(creationKey ? { creationKey } : {}) };
+  const threadId = newId();
+  return { threadId, conversationId: threadId, title, createdAt, updatedAt: createdAt, ...(creationKey ? { creationKey } : {}) };
 }
 
 export function unreadTargetTask(bot: BotRecord, active: TaskRecord | undefined, unread: boolean | undefined): TaskRecord | undefined {

@@ -235,6 +235,7 @@ export interface Task extends Pick<WireTask, "heldUnread" | "private" | "shared"
   cwd?: string | null;
   modelSelection?: ModelSelection;
   followsBotModel?: boolean;
+  conversationId?: string;
   approvalMode?: ApprovalMode;
   autoApprove?: boolean;
   alwaysAllow?: string[];
@@ -310,6 +311,7 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "mascotFaceColor" |
   cwd?: string;
   autoApprove?: boolean;
   approvalMode?: ApprovalMode;
+  actionPolicy?: import("../../shared/action-policy.ts").ActionPolicy;
   alwaysAllow?: string[];
   speakReplies?: boolean;
   replyStyle?: import("../../shared/wire").WireBot["replyStyle"];

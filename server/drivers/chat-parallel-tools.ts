@@ -58,6 +58,8 @@ export interface ParallelReadOnlyContext {
   safeText: (text: string) => string;
   preview: (value: unknown) => string | undefined;
   isFullAccess: () => boolean;
+  /** When the bot has a Grok-style policy, this replaces the approval level for this call. Absent keeps the level. */
+  actionGate?: (name: string, args: Record<string, unknown>, shown: ReturnType<ChatToolSession["view"]>) => "allow" | "ask" | "block" | null;
   isFloored: (shown: ReturnType<ChatToolSession["view"]>, summary?: string) => boolean;
   isRepeatRefused: (name: string, rawArgs: string) => boolean;
   onStart: (item: PreparedReadOnlyCall) => void;
@@ -88,7 +90,9 @@ export async function dispatchToolBatch(
     const shownPreview = shown.input === args ? inputPreview : ctx.preview(shown.input);
     const full = ctx.isFullAccess();
     if (ctx.isFloored(shown, shownPreview)) return null;
-    if (!full && shown.ask) return null;
+    const gated = ctx.actionGate?.(call.function.name, args, shown) ?? null;
+    if (gated === "ask" || gated === "block") return null;
+    if (gated === null && !full && shown.ask) return null;
     return { call, args, title: shown.title, ...(shownPreview ? { inputPreview: shownPreview } : {}) };
   });
 
