@@ -1,4 +1,5 @@
 import { decideAction } from "../../shared/action-policy.ts";
+import { GEMINI_CHAT_IMAGE_ERROR, geminiImageHost, geminiNativeImage, lastUserPrompt } from "./gemini-chat-image.ts";
 import { billedOutputTokens } from "./billed-output.ts";
 import { RuntimeNoticeError, runtimeErrorText } from "./runtime-notice-error.ts";
 import { createChatReplay, keepRecent, type DeliveredUserMessage } from "./openai-chat-replay.ts";
@@ -630,6 +631,21 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
               break;
             } catch (value) {
               const error = asError(value);
+              // An image model on Gemini's chat endpoint draws the picture, then the endpoint refuses the JPEG.
+              // The native image call returns that picture, and the chat shows it.
+              const imageBase = !streamed && !abort.signal.aborted && error.message.includes(GEMINI_CHAT_IMAGE_ERROR) ? geminiImageHost(options.apiUrl) : null;
+              const imagePrompt = imageBase ? lastUserPrompt(messages) : "";
+              if (imageBase && imagePrompt) {
+                try {
+                  const drawn = await geminiNativeImage({ base: imageBase, key: options.apiKey, model, prompt: imagePrompt, signal: abort.signal });
+                  emit({ ...base(turn.threadId, turnId), type: "item.completed", itemType: "assistant_image", data: drawn.data, alt: imagePrompt.slice(0, 200) });
+                  completion = { text: drawn.text || "Here is the image.", reasoning: "", usage: null, toolCalls: [], finishReason: "stop", protocolReasoning: "", protocolReasoningDetails: [] };
+                  break;
+                } catch (drawn) {
+                  const detail = drawn instanceof Error ? drawn.message : "the image request failed";
+                  throw new ChatHttpError(502, `Gemini's chat endpoint cannot return this image, and drawing it directly failed: ${detail}`);
+                }
+              }
               const verdict = classifyError(error, { openAi: isOpenAIAddress(options.apiUrl) });
               // Refused for too many tools, nothing ran: learn the limit and list fewer (after a call only when servers just joined).
               const listedBefore = tools.definitions.length, refit = streamed || (seenCalls.size && !joined) || abort.signal.aborted ? undefined : await refitChatTools(tools, error, chatToolLimitKey(options.apiUrl, model), [ASK_USER_TOOL_DEFINITION]);

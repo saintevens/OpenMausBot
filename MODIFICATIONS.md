@@ -14,6 +14,10 @@ Gemini's OpenAI-compatible endpoint puts thought tokens in `total_tokens` and om
 
 Each conversation also keeps `conversationId`, the same UUID as its thread, so a later handoff to Cursor or Grok Bot has a stable id.
 
+## gemini image models
+
+`server/drivers/gemini-chat-image.ts`, called from `server/drivers/openai-chat.ts`. Google's OpenAI chat endpoint answers HTTP 400 `Unhandled generated data mime type: image/jpeg` when the model is an image model such as `gemini-nano-banana-3`. That turn then calls native `models/{model}:generateContent` with `responseModalities: ["TEXT","IMAGE"]` and emits `assistant_image`. Other hosts and ordinary chat models are unchanged.
+
 ## terminal transcript
 
 `src/components/TerminalStep.tsx`. The chat header can show the commands a bot types into the coding terminal. The choice is stored on this computer, per bot. A shell tool's own output is shown under the command. A cloud-terminal keystroke that only reports "typed N characters" shows the command alone.

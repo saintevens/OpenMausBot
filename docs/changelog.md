@@ -18,6 +18,10 @@ Each conversation keeps `conversationId`, the same UUID as its thread. An existi
 
 The chat header has a terminal button. Turn it on and this bot's conversation shows the commands typed into the coding terminal. Turn it off and they hide again. The choice is kept on this computer for that bot. A command's own text result shows under the command. The cloud terminal reports that the keys were typed, not what the screen printed, so those lines show the command alone.
 
+### Image models
+
+Asking Gemini's image model (Nano Banana) for a picture no longer fails with "Unhandled generated data mime type: image/jpeg". That model draws on Gemini's image API, and the picture shows in the chat. Ordinary chat models stay on the chat endpoint.
+
 ### Thought tokens
 
 Gemini's OpenAI-compatible endpoint puts thought tokens in `total_tokens` and leaves them out of `completion_tokens`. The ledger and the spend caps now count that gap as output, so those tokens are no longer invisible to the caps.
